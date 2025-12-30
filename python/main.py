@@ -1,7 +1,7 @@
 import pygame
 import math
 
-from vectors import point2D, point3D
+from vectors import vec2, vec3
 
 pygame.init()
 
@@ -17,52 +17,56 @@ clock = pygame.time.Clock()
 dt = 0.1    
 
 
-def point(p: point2D) -> None:
+def draw_point(p: vec2) -> None:
     x, y = p
-    s = 20
+    s = 6
     pygame.draw.rect(screen, FOREGROUND, pygame.Rect(x - s/2, y - s/2, s, s))
 
-def line(p1: point2D, p2:point2D):
+def draw_line(p1: vec2, p2:vec2):
     pygame.draw.line(screen, FOREGROUND, 
                      p1.pos, p2.pos, 3)
 
-def to_screen(p: point2D) -> point2D:
-    return point2D(
+def to_screen(p: vec2) -> vec2:
+    return vec2(
         (p.x + 1) / 2 * WIDTH, 
         (1- (p.y + 1) / 2) * HEIGHT
     )
 
-
-def project(p: point3D) -> point2D:
+def project(p: vec3) -> vec2:
     x, y, z = p
-    return point2D(x/z, y/z)
-
-def translateZ(p:point3D, dz:float) -> point3D:
-    x, y, z = p
-    return point3D(x, y, z + dz)
-
-def rotateXZ(p:point3D, angle: float) -> point3D:
-    x, y, z = p
-    c = math.cos(angle)
-    s = math.sin(angle)
-
-    return point3D(
-        x*c-z*s,
-        y,
-        x*s+z*c
-    )
+    return vec2(x/z, y/z)
 
 
-vs: list[point3D] = [
-    point3D(0.25, 0.25, 0.25),
-    point3D(-0.25, 0.25, 0.25),
-    point3D(-0.25, -0.25, 0.25),
-    point3D(0.25, -0.25, 0.25),
+def read_obj(filename:str) -> tuple[list[vec3], list[list[int]]]:
+    vs = []
+    fs = []
 
-    point3D(0.25, 0.25, -0.25),
-    point3D(-0.25, 0.25, -0.25),
-    point3D(-0.25, -0.25, -0.25),
-    point3D(0.25, -0.25, -0.25),
+    with open(filename, "r") as file:
+        while line := file.readline():
+            if line[:2] == "v ":
+                vs.append(vec3(*map(float, line[2:].strip().split(" "))))
+            elif line[:2] == "f ":
+                face = []
+                polygon_info = line[2:].strip().split(" ")
+                for vertex_info in polygon_info:
+                    v, vt, vn = map(int, vertex_info.split("/"))
+                    face.append(v-1)
+                fs.append(face)
+
+    return (vs, fs)
+                
+
+
+vs: list[vec3] = [
+    vec3(0.25, 0.25, 0.25),
+    vec3(-0.25, 0.25, 0.25),
+    vec3(-0.25, -0.25, 0.25),
+    vec3(0.25, -0.25, 0.25),
+
+    vec3(0.25, 0.25, -0.25),
+    vec3(-0.25, 0.25, -0.25),
+    vec3(-0.25, -0.25, -0.25),
+    vec3(0.25, -0.25, -0.25),
 ]
 
 fs = [
@@ -75,8 +79,10 @@ fs = [
 ]
 
 running = True
-
 angle = 0
+
+vs, fs = read_obj("./monkey.obj")
+
 
 while running:
 
@@ -84,13 +90,16 @@ while running:
 
     angle += math.pi/4 * dt
 
+    # for v in vs:
+    #     draw_point(to_screen(project(v.rotateXZ(angle).translate([0,0,3]))))
+
     for f in fs:
         for i in range(len(f)):
             p1 = vs[f[i]]
             p2 = vs[f[(i + 1) % len(f)]]
-            line(
-                to_screen(project(translateZ(rotateXZ(p1, angle), 1))),
-                to_screen(project(translateZ(rotateXZ(p2, angle), 1))),
+            draw_line(
+                to_screen(project(p1.rotateXZ(angle).translate([0,0,3]))),
+                to_screen(project(p2.rotateXZ(angle).translate([0,0,3])))
             )
 
     for event in pygame.event.get():
